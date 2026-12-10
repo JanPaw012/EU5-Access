@@ -1,0 +1,33 @@
+# Wczesny odczyt, cache i wiązanie akcji — ocena z 29 września 2026
+
+To ocena kodu i dotychczasowych pomiarów, bez zmiany DLL, instalacji lub konfiguracji, bez startu gry i nowych testów. Czasy z dawnych prób nie są nowym pomiarem opóźnienia względem chwili narysowania menu.
+
+## Odczyt podczas ładowania
+
+Aktywne proxy uruchamia wątek po pierwszym wywołaniu przechwyconej funkcji `VERSION.dll`, ale czeka bezwarunkowo 15 sekund przed załadowaniem rdzenia (`native/version_proxy_passive.c`). Rdzeń dopiero wtedy sprawdza SHA-256 EXE i rozpoczyna odkrywanie GUI. W obecnym cyklu pełne odkrywanie wymaga też fokusu gry (`native/eu5access_inprocess.c`: `own_window_foreground`, `discover_context`). Odrębna wczesna sonda ładowania oraz pełny skan mogą czytać pamięć do limitu 16 GiB; historyczne pełne przebiegi zajmowały około 9–21 sekund. Po zamknięciu testera następuje kolejne odkrywanie. Zatem oczekiwanie 15 sekund i ponowny skan są konkretnymi kandydatami do skrócenia czasu listy.
+
+Można przygotowywać strukturę w osobnym wątku DLL już podczas ładowania, niezależnie od fokusu, a mowę i przechwytywanie klawiszy dopuścić dopiero po potwierdzeniu bieżącego testera albo menu i fokusu gry. Nie wolno przenosić skanu ani ładowania rdzenia do `DllMain` lub wywołania API `VERSION.dll`. Sam fakt działania procesu lub istnienia `mainmenu_panel` nie dowodzi gotowego menu. Jeśli obiekty powstaną późno, lista nadal pojawi się dopiero po ich stabilnym odczycie; zgranie z chwilą narysowania menu jest celem pomiaru, nie gwarancją.
+
+Wcześniejsza szeroka analiza pamięci może obciążyć CPU i pamięć podczas ładowania EU5 i opóźnić samo menu. Sześć historycznych awarii dotyczyło starego proxy z zewnętrznym hostem; brak stosu nie pozwala przypisać ich wcześniejszemu startowi obecnego rdzenia (`docs/modul-w-procesie.md`). Bezpieczna próba powinna mierzyć osobno: pierwsze wywołanie `VERSION.dll`, koniec stałego oczekiwania, gotowość rdzenia, początek/koniec każdego skanu, pojawienie się oryginalnego menu i pierwszy komunikat NVDA. Dopiero potem warto zastąpić stały timer lekkim, warunkowym etapem przygotowania oraz porównać czas gry i listy.
+
+## Stałe nazwy i zachowywanie adresów
+
+Dziesięć oczekiwanych nazw obiektów i polskich etykiet już jest w kodzie (`native/eu5access_inprocess.c`: `button_names`, `label_texts`). Po odkryciu rdzeń zachowuje adresy, kolejność i łańcuchy rodziców, a przy nawigacji stosuje wąskie odczyty; nie skanuje całej pamięci przy każdej strzałce. Obecnie ponownie czyta strukturę i etykiety także podczas działania pętli, aby wykryć utratę tożsamości lub zmianę kontekstu. Samo utrwalenie napisów nie usuwa kosztu pierwszego odnalezienia obiektów.
+
+Najbardziej obiecujący cache jest **wewnątrz jednej sesji**: zachować panel i kandydatów znalezionych podczas testera, po Escape zweryfikować ich aktualne typy, rodziców, dzieci, etykiety, okna i puste dialogi, a dopiero przy braku lub sprzeczności uruchomić ograniczony ponowny skan. Alternatywnie można szukać stabilnej ścieżki do menedżera GUI i przechodzić jego poddrzewo zamiast skanować pamięć procesu. Wartości RVA i opis struktury można wiązać z dokładnym hashem EXE; adresów obiektów sterty nie wolno traktować jako trwałych między uruchomieniami (losowanie adresów, kolejność alokacji i ponowne użycie pamięci). Cache musi odmawiać wyniku przy niezgodności, nie poprawiać adresu przez domysł.
+
+Stała lista nazw może służyć jako wzorzec oczekiwanych elementów, nie jako wypowiedź, że przyciski istnieją i są dostępne. „Kontynuuj” może być nieobecne; wersja, suma kontrolna, tester i ładowanie są dynamiczne. Zmiana języka lub gry może unieważnić zapisane etykiety. Przed każdym ogłoszeniem i ewentualną przyszłą aktywacją potrzebna jest świeża walidacja odpowiedniego stanu.
+
+## Automatyczne wiązanie działań
+
+Pliki GUI identyfikują przykładowe akcje logiczne: `settings_button` używa `action_tooltip.on_action = [FrontEndMainView.OnSettings]`, natomiast `OK` testera jest związane przez model `ToolDialog.Buttons` z `[ToolDialogButton.OnClick]` (`docs/wywolywanie-ustawien.md`, `docs/tester-w-procesie.md`). Etykieta nie jest wystarczającym kluczem: może się powtarzać, zmieniać z lokalizacją lub wskazywać inną instancję modelu. Obecny rdzeń zna widget i tekst `OK`, ale nie jego rekord modelu, callback, wymagane argumenty lub wątek; nie ma też potwierdzonego filtra `enabled`, widoczności i zasłonięcia.
+
+Gdy uda się ustalić jeden rzeczywisty mechanizm wysyłania zdarzeń GUI, można automatyzować *odkrywanie i walidację mapowań* dla rodzin kontrolek, zamiast ręcznie implementować każdą nazwę. Nie wystarczy testować wyłącznie tych, które jawnie „nie działają”: błędna akcja może zadziałać bez oczywistego błędu, np. wybrać zły zapis albo zamknąć grę. Każdy nowy rodzaj powiązania wymaga dowodu instancji, bieżącego stanu, poprawnego wątku i obserwowalnego skutku; przy niepewności aktywacja musi być wstrzymana. Kontrolowany ślad faktycznego użycia `OK` jest dobrym pierwszym przypadkiem, lecz ślad Escape nie zastępuje `OnClick`. Po wykazaniu wspólnego dispatchera można ograniczyć liczbę prób przez testy reprezentatywne dla jednej rodziny, zachowując osobne sprawdzenie działań o dużych skutkach. Enter pozostaje wyłączony.
+
+## Ghidra
+
+Ghidra wnosi analizę kodu, której obecne odczyty pamięci, RTTI, definicji GUI i eksportów nie dostarczają: dekompilację, odwołania do nazw akcji, tablice metod, przepływ rejestracji wiązań i potencjalny wspólny dispatcher. Może również pomóc znaleźć stabilną ścieżkę do korzenia GUI, co ograniczyłoby pełne skany. Oficjalne źródła opisują [dekompilację i skrypty](https://github.com/NationalSecurityAgency/ghidra/blob/master/README.md), [analizę wsadową](https://github.com/NationalSecurityAgency/ghidra/blob/master/Ghidra/RuntimeScripts/support/analyzeHeadlessREADME.md) i [debugger Windows](https://github.com/NationalSecurityAgency/ghidra/blob/master/GhidraDocs/GhidraClass/Debugger/A1-GettingStarted.md). Statyczna dekompilacja nie potwierdzi bieżącego `enabled`, zasłonięcia, poprawnego rekordu modelu ani skutku działania; do tego nadal potrzeba kontrolowanego pomiaru w grze. Analiza offline nie staje się procesem wymaganym do zwykłej obsługi dostępności.
+
+## Zalecana kolejność
+
+Najpierw zmierzyć oś czasu i koszt skanów. Następnie osobno sprawdzić wcześniejsze, lekkie odkrywanie oraz ponowne użycie zweryfikowanej struktury po testerze, z odmową przy niepewności i zachowaną kopią DLL. Ghidrę zastosować celowo do znalezienia korzenia GUI lub ścieżki zdarzenia `OnClick`; nie uzależniać od niej samego eksperymentu z wcześniejszym odczytem. Aktywację badać dopiero po ustaleniu ogólnego mechanizmu oraz stanu pojedynczej rzeczywistej kontrolki.

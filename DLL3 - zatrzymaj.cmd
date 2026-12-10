@@ -1,0 +1,7 @@
+@echo off
+setlocal
+chcp 65001 >nul
+if not exist "%~dp0build\reports" mkdir "%~dp0build\reports"
+set "result=%~dp0build\reports\dll-v03-stop-ostatni.txt"
+"%~dp0build\EU5AccessLoader-v03.exe" --stop > "%result%" 2>&1
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%~dp0native\ShowResult.ps1" "%result%"

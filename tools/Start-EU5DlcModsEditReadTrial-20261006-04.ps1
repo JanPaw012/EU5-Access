@@ -1,0 +1,44 @@
+# Each invocation requires a fresh one-use terminal approval, no prefix rule.
+# No screenshots or background helper: the account form may contain private data.
+param([switch]$CheckOnly)
+$ErrorActionPreference='Stop'
+$projectDirectory=Split-Path -Parent $PSScriptRoot
+$dlcUsed=Join-Path $projectDirectory 'build\dlc-mods-edit-read-trial-20261006-04.used'
+if(Test-Path -LiteralPath $dlcUsed) { throw 'ONE_USE_DLC_TRIAL_ALREADY_USED' }
+$bin='C:\Program Files (x86)\Steam\steamapps\common\Europa Universalis V\binaries'
+if(Get-Process eu5 -ErrorAction SilentlyContinue) { throw 'EU5_ALREADY_RUNNING' }
+$manifest=Get-Content -LiteralPath (Join-Path $projectDirectory 'build\inprocess-install.json') -Raw | ConvertFrom-Json
+$expectedExe='C0DB888DA5E132CD6AB50C2C531C7CAE419488BEA0054CF8AC348616332683EF'
+$pinned=@{
+ Core='EB4AD2615CF3239EF571D1E369052293563CF2B4C727BC738BAD36869641384E'
+ Proxy='3BCDE059A9691052A4655C94DA48BED8A8A91754317FB5DE0C551A6B26944554'
+ Controller='598B7EC3DC469814F571275929F676CE73834C469FBDB359A06FD4DB4E0FC866'
+ License='36B6D3FA47916943FD5FEC313C584784946047EC1337A78B440E5992CB595F89'
+}
+$filenames=@{Core='EU5AccessCore.dll';Proxy='VERSION.dll';Controller='nvdaControllerClient.dll';License='EU5Access-NVDA-license.txt'}
+if($manifest.Mode -ne 'Active' -or $manifest.ExeHash -ne $expectedExe -or
+ @($manifest.Files.PSObject.Properties).Count -ne 4 -or
+ (Get-FileHash -LiteralPath (Join-Path $bin 'eu5.exe') -Algorithm SHA256).Hash -ne $expectedExe) { throw 'TRIAL_EXE_OR_MANIFEST_MISMATCH' }
+foreach($name in $pinned.Keys) {
+ if($manifest.Files.$name -ne $pinned[$name] -or
+ (Get-FileHash -LiteralPath (Join-Path $bin $filenames[$name]) -Algorithm SHA256).Hash -ne $pinned[$name]) { throw "TRIAL_BUILD_MISMATCH_$name" }
+}
+if($CheckOnly) { 'DLC_TRIAL_GUARDS_OK; no start, no helper'; return }
+$dlcStream=[IO.File]::Open($dlcUsed,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
+$dlcStream.Dispose()
+$steam=@(Get-Process steam -ErrorAction Stop)
+if($steam.Count -ne 1 -or -not $steam[0].Path) { throw 'STEAM_PROCESS_AMBIGUOUS' }
+Start-Process -FilePath $steam[0].Path -ArgumentList @('-applaunch','3450310') -WindowStyle Hidden
+Write-Output ('ONE_EU5_START_REQUESTED utc={0:o}' -f [DateTime]::UtcNow)
+$timer=[Diagnostics.Stopwatch]::StartNew()
+while($timer.ElapsedMilliseconds -lt 60000) {
+ $game=@(Get-Process eu5 -ErrorAction SilentlyContinue)
+ if($game.Count -gt 1) { throw 'MORE_THAN_ONE_EU5_PROCESS' }
+ if($game.Count -eq 1) {
+  Write-Output ('EU5_TRIAL pid={0} start_utc={1:o} creation={2}' -f $game[0].Id,$game[0].StartTime.ToUniversalTime(),$game[0].StartTime.ToFileTimeUtc())
+  return
+ }
+ Start-Sleep -Milliseconds 250
+}
+throw 'EU5_DID_NOT_APPEAR_WITHIN_ONE_MINUTE'
+

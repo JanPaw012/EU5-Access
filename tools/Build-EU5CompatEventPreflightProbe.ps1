@@ -1,0 +1,62 @@
+# Compiles separate read-only probe and runs only its own-process fixture.
+param()
+$ErrorActionPreference='Stop'
+$projectDirectory=Split-Path -Parent $PSScriptRoot
+$receiptPath=Join-Path $projectDirectory 'build/reports/compat-event-preflight-probe-build-20261111.json'
+if(Test-Path -LiteralPath $receiptPath){throw 'EVENT_PREFLIGHT_PROBE_RECEIPT_EXISTS'}
+$sourcePaths=@('native/compat_db67_event_preflight_probe.c','native/compat_db67_probe.c','native/compat_db67_profile.h','native/db67_native_preflight.h','native/db67_native_preflight.inc','native/db67_mode.h','native/db67_native_preflight_selftest.c',
+ 'tools/Build-EU5CompatEventPreflightProbe.ps1','tools/Read-EU5CompatEventPreflightProbe-20261111.ps1') |
+ ForEach-Object {[IO.Path]::GetFullPath((Join-Path $projectDirectory $_))}
+$sources=@($sourcePaths | ForEach-Object {[pscustomobject]@{Path=$_;Hash=(Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash}})
+if($sources[1].Hash -cne 'BB37BB013089ABA5CE420F92B4C465F3D78BB49B64E670560D9D2E855A50903A' -or
+ $sources[2].Hash -cne '2D133FE52DA254F11DFDC351A938B5E52B27D0115B2D72A56F77DF9E8D6D715B'){throw 'FROZEN_STRUCTURAL_SOURCE_CHANGED'}
+$sessionPath=Join-Path $projectDirectory 'build/reports/compat-read-start-20261111-65.json'
+$sessionHash='2785BC7A2C09DA7A4445F76EBD0097DE1D78DC2B188834927823CD72B2AAD517'
+if((Get-FileHash -LiteralPath $sessionPath -Algorithm SHA256).Hash -cne $sessionHash){throw 'EVENT_PREFLIGHT_SESSION_CHANGED'}
+$compiler=Join-Path $projectDirectory 'build/tools/zig-x86_64-windows-0.14.1/zig.exe'
+if(-not (Test-Path -LiteralPath $compiler)){throw 'COMPILER_MISSING'}
+$envNames=@('ZIG_GLOBAL_CACHE_DIR','ZIG_LOCAL_CACHE_DIR','TEMP','TMP');$prior=@{}
+foreach($name in $envNames){$prior[$name]=[Environment]::GetEnvironmentVariable($name,'Process')}
+try {
+ $cache=Join-Path $projectDirectory 'build/compat-event-preflight-probe-cache'
+ foreach($folder in @('global','local','temp')){[IO.Directory]::CreateDirectory((Join-Path $cache $folder)) | Out-Null}
+ $env:ZIG_GLOBAL_CACHE_DIR=Join-Path $cache 'global';$env:ZIG_LOCAL_CACHE_DIR=Join-Path $cache 'local'
+ $env:TEMP=Join-Path $cache 'temp';$env:TMP=$env:TEMP
+ $attempt=Join-Path $projectDirectory ('build/compat-event-preflight-probe-20261111/'+(Get-Date -Format 'yyyyMMdd-HHmmss-fff'))
+ if(Test-Path -LiteralPath $attempt){throw 'EVENT_PREFLIGHT_ATTEMPT_EXISTS'}
+ [IO.Directory]::CreateDirectory($attempt) | Out-Null
+ $probeCandidate=Join-Path $attempt 'EU5AccessCompatDB67EventPreflightProbe.exe'
+ $testCandidate=Join-Path $attempt 'EU5AccessCompatDB67EventPreflightProbeSelfTest.exe'
+ $testLog=Join-Path $attempt 'selftest.txt'
+ $argsBase=@('cc','-target','x86_64-windows-gnu','-fms-extensions','-std=c11','-O2','-Wall','-Wextra','-Werror')
+ $started=Get-Date
+ & $compiler @argsBase '-o' $probeCandidate $sourcePaths[0] '-lkernel32' '-ladvapi32'
+ if($LASTEXITCODE -ne 0){throw 'EVENT_PREFLIGHT_PROBE_BUILD_FAILED'}
+ & $compiler @argsBase '-DEU5_EVENT_PREFLIGHT_SELFTEST' '-o' $testCandidate $sourcePaths[0] '-lkernel32' '-ladvapi32'
+ if($LASTEXITCODE -ne 0){throw 'EVENT_PREFLIGHT_PROBE_FIXTURE_BUILD_FAILED'}
+ $output=@(& $testCandidate 2>&1);$testExit=$LASTEXITCODE
+ $text=($output | ForEach-Object {"$_"}) -join [Environment]::NewLine
+ [IO.File]::WriteAllText($testLog,$text+[Environment]::NewLine,[Text.UTF8Encoding]::new($false))
+ if($testExit -ne 0 -or $text -notmatch 'PASS compat_db67_event_preflight_probe checks=\d+ private_payload_reads=0 text_payload_dereferences=0 game_calls=0 game_start=0 hooks=0 input=0'){
+    throw ('EVENT_PREFLIGHT_PROBE_FIXTURE_FAILED exit='+$testExit+' log='+$testLog)}
+ foreach($source in $sources){if((Get-FileHash -LiteralPath $source.Path -Algorithm SHA256).Hash -cne $source.Hash){throw 'EVENT_PREFLIGHT_SOURCE_CHANGED_DURING_BUILD'}}
+ if((Get-FileHash -LiteralPath $sessionPath -Algorithm SHA256).Hash -cne $sessionHash){throw 'EVENT_PREFLIGHT_SESSION_CHANGED_DURING_BUILD'}
+ $probePath=Join-Path $projectDirectory 'build/EU5AccessCompatDB67EventPreflightProbe.exe'
+ $testPath=Join-Path $projectDirectory 'build/EU5AccessCompatDB67EventPreflightProbeSelfTest.exe'
+ $canonicalLog=Join-Path $projectDirectory 'build/reports/compat-event-preflight-probe-selftest-20261111.txt'
+ Copy-Item -LiteralPath $probeCandidate -Destination $probePath
+ Copy-Item -LiteralPath $testCandidate -Destination $testPath
+ Copy-Item -LiteralPath $testLog -Destination $canonicalLog
+ $receipt=[ordered]@{
+  Kind='EU5DB67EventPreflightReadOnlyProbeBuild';Schema=1;CreatedUtc=(Get-Date).ToUniversalTime().ToString('o')
+  ProbePath=$probePath;ProbeHash=(Get-FileHash -LiteralPath $probePath -Algorithm SHA256).Hash
+  SelfTestPath=$testPath;SelfTestHash=(Get-FileHash -LiteralPath $testPath -Algorithm SHA256).Hash
+  SelfTestExitCode=$testExit;SelfTestLog=$canonicalLog;SelfTestLogHash=(Get-FileHash -LiteralPath $canonicalLog -Algorithm SHA256).Hash
+  AttemptSelfTestLog=$testLog;Sources=$sources;SessionReceiptHash=$sessionHash
+  ExpectedExeHash='DB67ACCAC67AD607ADD20861E416C174F07192645831182F6DD96B2F46FBCB33'
+  BuildWerror=$true;CompilerPath=$compiler;CompilerHash=(Get-FileHash -LiteralPath $compiler -Algorithm SHA256).Hash
+  ElapsedSeconds=((Get-Date)-$started).TotalSeconds;GameStarted=$false;ProbeExecuted=$false;Installed=$false
+ }
+ [IO.File]::WriteAllText($receiptPath,($receipt | ConvertTo-Json -Depth 6)+[Environment]::NewLine,[Text.UTF8Encoding]::new($false))
+ [pscustomobject]@{Result='EVENT_PREFLIGHT_PROBE_BUILD_AND_FIXTURE_PASS';Receipt=$receiptPath;ProbeHash=$receipt.ProbeHash;SelfTest=$text} | ConvertTo-Json
+} finally {foreach($name in $envNames){[Environment]::SetEnvironmentVariable($name,$prior[$name],'Process')}}

@@ -1,0 +1,7 @@
+@echo off
+setlocal
+chcp 65001 >nul
+if not exist "%~dp0build\reports" mkdir "%~dp0build\reports"
+set "result=%~dp0build\reports\dll-diagnoza-A-ostatni.txt"
+"%~dp0build\EU5AccessLoader-v02.exe" --scan-only > "%result%" 2>&1
+"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%~dp0native\ShowResult.ps1" "%result%"

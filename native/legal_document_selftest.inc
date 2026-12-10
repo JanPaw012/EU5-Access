@@ -1,0 +1,50 @@
+static void legal_selftest(void) {
+    unsigned char window[0x100]={0},context[0xB0]={0},records[128]={0},model[0x90]={0},vt[40]={0};
+    uintptr_t previous_base=fixture_base; fixture_base=(uintptr_t)vt-0x650D160u;
+    ptr(vt,0x20,fixture_base+0x975650u); ptr(window,0xE8,(uintptr_t)context);
+    ptr(context,0x90,(uintptr_t)records); word(context,0x98,2); word(context,0x9C,1);
+    ptr(records,0,(uintptr_t)model); records[0x30]=1; word(records,0x38,1463);
+    ptr(model,0,fixture_base+0x650D160u); ptr(model,0x10,fixture_base+0x650E888u);
+    ptr(model,0x28,(uintptr_t)window); fixture_pdx(model+0x40,"legal_docs_viewer");
+    uintptr_t resolved;
+    CHECK(legal_model_at((uintptr_t)window,1463,&resolved) && resolved==(uintptr_t)model);
+    CHECK(!legal_model_at((uintptr_t)window,1462,&resolved));
+    ptr(model,0x28,0); CHECK(!legal_model_at((uintptr_t)window,1463,&resolved)); ptr(model,0x28,(uintptr_t)window);
+    records[0x30]=0; CHECK(!legal_model_at((uintptr_t)window,1463,&resolved)); records[0x30]=1;
+    ptr(vt,0x20,fixture_base+0x975651u); CHECK(!legal_model_at((uintptr_t)window,1463,&resolved)); ptr(vt,0x20,fixture_base+0x975650u);
+    memcpy(records+64,records,64); word(context,0x9C,2); CHECK(!legal_model_at((uintptr_t)window,1463,&resolved));
+    fixture_base=previous_base;
+    unsigned char widget[0x100]={0},data[0xB0]={0},owners[128]={0},owner[0x40]={0};
+    ptr(widget,0xE8,(uintptr_t)data); ptr(data,0x90,(uintptr_t)owners); word(data,0x98,2); word(data,0x9C,1);
+    ptr(owners,0,(uintptr_t)owner); owners[0x30]=1; word(owners,0x38,1462);
+    ptr(owner,0,123456); ptr(owner,0x10,(uintptr_t)widget); ptr(owner,0x30,(uintptr_t)model);
+    CHECK(legal_owner_at((uintptr_t)widget,(uintptr_t)model,1462,123456,&resolved) && resolved==(uintptr_t)owner);
+    CHECK(!legal_owner_at((uintptr_t)widget,(uintptr_t)model,1463,123456,&resolved));
+    CHECK(!legal_owner_at((uintptr_t)widget,(uintptr_t)model,1462,0,&resolved));
+    CHECK(!legal_owner_at((uintptr_t)widget,(uintptr_t)model,1462,123457,&resolved));
+    ptr(owner,0x10,0); CHECK(!legal_owner_at((uintptr_t)widget,(uintptr_t)model,1462,123456,&resolved)); ptr(owner,0x10,(uintptr_t)widget);
+    ptr(owner,0x30,0); CHECK(!legal_owner_at((uintptr_t)widget,(uintptr_t)model,1462,123456,&resolved)); ptr(owner,0x30,(uintptr_t)model);
+    owners[0x30]=0; CHECK(!legal_owner_at((uintptr_t)widget,(uintptr_t)model,1462,123456,&resolved)); owners[0x30]=1;
+    memcpy(owners+64,owners,64); word(data,0x9C,2); CHECK(!legal_owner_at((uintptr_t)widget,(uintptr_t)model,1462,123456,&resolved));
+    CreditsDocument d={0}; WCHAR storage[4096]; d.text=storage;
+    const WCHAR formatted[]=L"\x15" L"BOLD;SIZE:20 Heading\x15!\r\n\nFirst paragraph.\nSecond.";
+    CHECK(legal_parse(&d,formatted,(unsigned)wcslen(formatted)) && d.count==3 && d.lines[0].heading && !d.lines[1].heading);
+    CHECK(!wcscmp(storage+d.lines[0].offset,L"Heading") && !wcscmp(storage+d.lines[1].offset,L"First paragraph."));
+    WCHAR long_text[2400],joined[2400]; unsigned n=0;
+    for(unsigned i=0;i<300;++i) { memcpy(long_text+n,L"Word ",10); n+=5; }
+    long_text[n]=0;
+    CHECK(legal_parse(&d,long_text,n) && d.count>1); unsigned used=0;
+    for(unsigned i=0;i<d.count;++i) { unsigned size=(unsigned)wcslen(storage+d.lines[i].offset); CHECK(size<=600);
+        memcpy(joined+used,storage+d.lines[i].offset,size*2); used+=size; joined[used++]=L' '; }
+    joined[used]=0; CHECK(used==n && !wcscmp(joined,long_text));
+    CHECK(!legal_parse(&d,L"\x15" L"UNKNOWN text",13));
+    CHECK(!legal_parse(&d,L"\x15" L"BOLD;SIZE:99 text",18));
+    CHECK(legal_parse(&d,L"",0) && !d.count);
+    LegalUi ui={0}; ui.doc=d; ui.doc.loaded=TRUE; WCHAR out[MAX_TESTER_SPEECH];
+    CHECK(legal_format(&ui,1,out) && wcsstr(out,L"nie jest obecnie dostępny"));
+    CHECK(legal_format(&ui,2,out) && wcsstr(out,L"przeczytany i zamyka"));
+    CHECK(!legal_format(&ui,3,out));
+    CHECK(!legal_format(&ui,4,out));
+    ui.doc.count=1; ui.doc.lines[0]=(CreditsLine){0,FALSE}; ui.doc.text=L"Plain document line.";
+    CHECK(legal_format(&ui,1,out) && !wcscmp(out,L"Plain document line."));
+}

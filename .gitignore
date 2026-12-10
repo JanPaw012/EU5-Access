@@ -1,0 +1,34 @@
+# Lokalne wyniki kompilacji, pomiary i źródła referencyjne
+/build/
+/.reference/
+/.codex/
+/native.zip
+reports/
+
+# Pamięci podręczne i narzędzia deweloperskie
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+.zig-cache/
+.vs/
+
+# Binarne wyniki i artefakty lokalnej instalacji
+*.dll
+*.exe
+*.pdb
+*.obj
+*.o
+*.nvda-addon
+*.dmp
+*.log
+pdx_settings.json
+*.eu5
+
+# Prywatna konfiguracja
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.pfx

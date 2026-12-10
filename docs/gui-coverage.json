@@ -1,0 +1,432 @@
+{
+  "schema": 1,
+  "surfaces": [
+    {
+      "id": "main-menu",
+      "title": "Menu główne",
+      "anchor": {
+        "source": "game/main_menu/gui/frontend_mainview.gui",
+        "name": "mainmenu_panel"
+      },
+      "routes": [
+        "Uruchomienie EU5 i ewentualne zamknięcie testera sprzętu."
+      ],
+      "evidence": [
+        {
+          "exe_sha256": "DB67ACCAC67AD607ADD20861E416C174F07192645831182F6DD96B2F46FBCB33",
+          "core_sha256": "2307941AC9EDD68DFE9CA16DF6A475BC2DA9FBD7A7AFF03B1CABDAE4BD303790",
+          "report": "docs/tworcy-menu-odczyt-db67-20261112.md",
+          "operations": {
+            "open": "not_applicable",
+            "read": "implemented",
+            "navigate": "implemented",
+            "actions": "partial",
+            "return": "not_applicable"
+          },
+          "scope": "W Core2307 odczyty i ograniczona aktywacja. Klawiatura i NVDA dla tego Core nadal do odbioru."
+        },
+        {
+          "exe_sha256": "5D52D6329A34D3978533BE7492882A807A92AA964E25D94E991B3233865C4BDE",
+          "core_sha256": "CCDC9393CD183799002644478A3E053BF2765A6DFAF5491AE2E9128569B0DD74",
+          "report": "docs/port-odczytu-5d52-20261202.md",
+          "operations": {
+            "open": "not_applicable",
+            "read": "implemented",
+            "navigate": "implemented",
+            "actions": "missing",
+            "return": "not_applicable"
+          },
+          "scope": "Dziewięć bieżących publicznych podpisów potwierdzonych sondą. Odsłuch menu w zainstalowanym Core pozostaje do próby."
+        }
+      ]
+    },
+    {
+      "id": "credits",
+      "title": "Twórcy",
+      "anchor": {
+        "source": "game/main_menu/gui/frontend_credits.gui",
+        "name": "JominiFrontEndCreditsView"
+      },
+      "routes": [
+        "Menu główne → Twórcy."
+      ],
+      "evidence": [
+        {
+          "exe_sha256": "DB67ACCAC67AD607ADD20861E416C174F07192645831182F6DD96B2F46FBCB33",
+          "core_sha256": "2307941AC9EDD68DFE9CA16DF6A475BC2DA9FBD7A7AFF03B1CABDAE4BD303790",
+          "report": "docs/tworcy-menu-odczyt-db67-20261112.md",
+          "operations": {
+            "open": "implemented",
+            "read": "implemented",
+            "navigate": "implemented",
+            "actions": "not_applicable",
+            "return": "implemented"
+          },
+          "scope": "Dokument i Wstecz w Core2307. MCP otworzył okno w poprzednim BBFD, a nowa próba fizyczna pozostaje otwarta."
+        },
+        {
+          "exe_sha256": "5D52D6329A34D3978533BE7492882A807A92AA964E25D94E991B3233865C4BDE",
+          "core_sha256": "CCDC9393CD183799002644478A3E053BF2765A6DFAF5491AE2E9128569B0DD74",
+          "report": "docs/port-odczytu-5d52-20261202.md",
+          "operations": {
+            "open": "missing",
+            "read": "implemented",
+            "navigate": "implemented",
+            "actions": "not_applicable",
+            "return": "missing"
+          },
+          "scope": "Pełny dokument potwierdzony sondą, razem z odmową po zamknięciu. Otwarcie i Wstecz były zwykłymi zdarzeniami UI przez Computer Use."
+        }
+      ]
+    },
+    {
+      "id": "hardware-tester",
+      "title": "Tester sprzętu",
+      "anchor": null,
+      "routes": [
+        "Może pojawić się przy uruchomieniu, przed dostępem do menu."
+      ],
+      "evidence": [
+        {
+          "exe_sha256": "DB67ACCAC67AD607ADD20861E416C174F07192645831182F6DD96B2F46FBCB33",
+          "core_sha256": "2307941AC9EDD68DFE9CA16DF6A475BC2DA9FBD7A7AFF03B1CABDAE4BD303790",
+          "report": "docs/tester-db67-20261112.md",
+          "operations": {
+            "open": "not_applicable",
+            "read": "implemented",
+            "navigate": "not_applicable",
+            "actions": "implemented",
+            "return": "implemented"
+          },
+          "scope": "Tester odczytano w D72F, a zamknięcie użytkownik potwierdził w55BC. Core2307 zawiera ten wariant. Źródło zgłaszane przez silnik, osobny kontrakt."
+        },
+        {
+          "exe_sha256": "5D52D6329A34D3978533BE7492882A807A92AA964E25D94E991B3233865C4BDE",
+          "core_sha256": "CCDC9393CD183799002644478A3E053BF2765A6DFAF5491AE2E9128569B0DD74",
+          "report": "docs/port-odczytu-5d52-20261202.md",
+          "operations": {
+            "open": "not_applicable",
+            "read": "confirmed",
+            "navigate": "implemented",
+            "actions": "missing",
+            "return": "missing"
+          },
+          "scope": "Użytkownik potwierdził odsłuch testera w zainstalowanym Core. Obsługa aktywacji OK pozostaje osobnym kontraktem."
+        }
+      ]
+    },
+    {
+      "id": "mods-dlc",
+      "title": "Mody i DLC — cały panel",
+      "anchor": {
+        "source": "game/main_menu/gui/mods_gui/mods_gui.gui",
+        "name": "mods_gui"
+      },
+      "routes": [
+        "Menu główne → dolny przycisk Modów. Otwieranie przez Computer Use potwierdzono w DB67."
+      ],
+      "evidence": [
+        {
+          "exe_sha256": "DB67ACCAC67AD607ADD20861E416C174F07192645831182F6DD96B2F46FBCB33",
+          "core_sha256": "2307941AC9EDD68DFE9CA16DF6A475BC2DA9FBD7A7AFF03B1CABDAE4BD303790",
+          "report": "docs/mody-dlc-port-db67-20261113.md",
+          "operations": {
+            "open": "missing",
+            "read": "missing",
+            "navigate": "missing",
+            "actions": "missing",
+            "return": "missing"
+          },
+          "scope": "W Core2307 istnieje odczyt pozycji menu. Pomiary metadanych panelu i powrotu przez UI są osobnym dowodem, bez obsługi w DLL."
+        },
+        {
+          "exe_sha256": "C0DB888DA5E132CD6AB50C2C531C7CAE419488BEA0054CF8AC348616332683EF",
+          "report": "docs/mody-dlc-odczyt-20261006.md",
+          "operations": {
+            "open": "implemented",
+            "read": "implemented",
+            "navigate": "implemented",
+            "actions": "partial",
+            "return": "implemented"
+          },
+          "scope": "Historyczny panel z innym układem."
+        }
+      ]
+    },
+    {
+      "id": "achievements",
+      "title": "Osiągnięcia",
+      "anchor": {
+        "source": "game/main_menu/gui/achievements/jomini_achievements_window.gui",
+        "name": "achievements_window"
+      },
+      "routes": [
+        "Menu główne → Osiągnięcia."
+      ],
+      "evidence": [
+        {
+          "exe_sha256": "C0DB888DA5E132CD6AB50C2C531C7CAE419488BEA0054CF8AC348616332683EF",
+          "report": "docs/osiagniecia-20261002.md",
+          "operations": {
+            "open": "implemented",
+            "read": "implemented",
+            "navigate": "implemented",
+            "actions": "partial",
+            "return": "implemented"
+          },
+          "scope": "Historyczne drzewo, filtry i zamknięcie."
+        }
+      ]
+    },
+    {
+      "id": "load-game",
+      "title": "Wczytaj grę",
+      "anchor": {
+        "source": "game/main_menu/gui/frontend_loadview.gui",
+        "name": "mainmenu_load"
+      },
+      "routes": [
+        "Menu główne → Wczytaj grę."
+      ],
+      "evidence": [
+        {
+          "exe_sha256": "C0DB888DA5E132CD6AB50C2C531C7CAE419488BEA0054CF8AC348616332683EF",
+          "report": "docs/wczytywanie-gry-20261003.md",
+          "operations": {
+            "open": "confirmed",
+            "read": "partial",
+            "navigate": "implemented",
+            "actions": "missing",
+            "return": "confirmed"
+          },
+          "scope": "Potwierdzono pustą listę i Wstecz. Odczyt rzeczywistych zapisów i ich operacje pozostają osobne."
+        }
+      ]
+    },
+    {
+      "id": "new-game",
+      "title": "Nowa gra — powitanie i rekomendacje",
+      "anchor": {
+        "source": "game/main_menu/gui/frontend_singleplayer.gui",
+        "name": "mainmenu_single_player"
+      },
+      "routes": [
+        "Menu główne → Nowa gra."
+      ],
+      "evidence": [
+        {
+          "exe_sha256": "C0DB888DA5E132CD6AB50C2C531C7CAE419488BEA0054CF8AC348616332683EF",
+          "report": "docs/nowa-gra-20261003.md",
+          "operations": {
+            "open": "implemented",
+            "read": "implemented",
+            "navigate": "implemented",
+            "actions": "partial",
+            "return": "partial"
+          },
+          "scope": "Historyczne rekomendacje i przejście. Start kampanii i jego skutki mają osobny zakres."
+        }
+      ]
+    },
+    {
+      "id": "bookmark",
+      "title": "Wybór scenariusza",
+      "anchor": {
+        "source": "game/main_menu/gui/frontend_bookmark.gui",
+        "name": "mainmenu_bookmark_select"
+      },
+      "routes": [
+        "Nowa gra → ścieżka scenariusza. Przypisanie wejścia do bieżącego buildu wymaga pomiaru."
+      ],
+      "evidence": [
+        {
+          "exe_sha256": "C0DB888DA5E132CD6AB50C2C531C7CAE419488BEA0054CF8AC348616332683EF",
+          "report": "docs/nowa-gra-20261003.md",
+          "operations": {
+            "open": "partial",
+            "read": "partial",
+            "navigate": "partial",
+            "actions": "partial",
+            "return": "unknown"
+          },
+          "scope": "Historyczny kontrakt wyboru scenariusza i rekomendacji. Osobny dobór wariantów do tego ekranu."
+        }
+      ]
+    },
+    {
+      "id": "lobby",
+      "title": "Lobby i wybór kraju",
+      "anchor": {
+        "source": "game/in_game/gui/multiplayer_lobby.gui",
+        "declared_type": "JominiMultiplayerLobby"
+      },
+      "routes": [
+        "Przejście z frontendu do lobby. Wybór kraju i start kampanii to odrębne kroki."
+      ],
+      "evidence": [
+        {
+          "exe_sha256": "C0DB888DA5E132CD6AB50C2C531C7CAE419488BEA0054CF8AC348616332683EF",
+          "report": "docs/api-index.md#mapa-lista-geografia-wybór-i-informacje",
+          "operations": {
+            "open": "confirmed",
+            "read": "implemented",
+            "navigate": "implemented",
+            "actions": "partial",
+            "return": "partial"
+          },
+          "scope": "Historyczne modele mapy, Listy krajów, wyboru i powrotu. Osadzone widoki pozostają osobnymi zakresami."
+        }
+      ]
+    },
+    {
+      "id": "game-rules",
+      "title": "Zasady gry",
+      "anchor": {
+        "source": "game/in_game/gui/game_rules.gui",
+        "name": "game_rules"
+      },
+      "routes": [
+        "Lobby → Zasady gry."
+      ],
+      "evidence": [
+        {
+          "exe_sha256": "C0DB888DA5E132CD6AB50C2C531C7CAE419488BEA0054CF8AC348616332683EF",
+          "report": "docs/zasady-gry-wszystkie-zakladki-i-panel-20261015.md",
+          "operations": {
+            "open": "implemented",
+            "read": "implemented",
+            "navigate": "implemented",
+            "actions": "partial",
+            "return": "partial"
+          },
+          "scope": "Historyczny odczyt zakładek. Zestawy i potwierdzenia zmian mają osobne kontrakty."
+        }
+      ]
+    },
+    {
+      "id": "settings",
+      "title": "Ustawienia",
+      "anchor": {
+        "source": "jomini/main_menu/gui/settings/settings.gui",
+        "declared_type": "jomini_settings_window"
+      },
+      "routes": [
+        "Menu główne → Ustawienia."
+      ],
+      "evidence": [
+        {
+          "exe_sha256": "C0DB888DA5E132CD6AB50C2C531C7CAE419488BEA0054CF8AC348616332683EF",
+          "report": "docs/ustawienia-trzy-obszary-20261003.md",
+          "operations": {
+            "open": "implemented",
+            "read": "implemented",
+            "navigate": "implemented",
+            "actions": "partial",
+            "return": "implemented"
+          },
+          "scope": "Historyczny czytnik stron Ustawień. Przypisania i przechwytywanie klawiszy pozostają wyłączone."
+        }
+      ]
+    },
+    {
+      "id": "social-profile",
+      "title": "Profil społecznościowy — osobne okno",
+      "anchor": {
+        "source": "game/main_menu/gui/pdx_account/create_social_profile_window.gui",
+        "name": "create_social_profile_window"
+      },
+      "routes": [
+        "Menu główne → publiczna pozycja profilu, jeśli jest dostępna."
+      ],
+      "evidence": [
+        {
+          "exe_sha256": "C0DB888DA5E132CD6AB50C2C531C7CAE419488BEA0054CF8AC348616332683EF",
+          "report": "docs/profil-spolecznosciowy-20261002.md",
+          "operations": {
+            "open": "implemented",
+            "read": "implemented",
+            "navigate": "implemented",
+            "actions": "partial",
+            "return": "implemented"
+          },
+          "scope": "Historyczny formularz i odrębna prywatna mowa. Próba odczytu nie obejmuje danych w raportach."
+        }
+      ]
+    },
+    {
+      "id": "create-account",
+      "title": "Tworzenie konta",
+      "anchor": {
+        "source": "game/main_menu/gui/pdx_account/create_account_window_instanced.gui",
+        "declared_type": "caesar_create_account_window"
+      },
+      "routes": [
+        "Z ekranu logowania. Połączenie tej drogi z bieżącym buildem wymaga sprawdzenia."
+      ],
+      "evidence": [
+        {
+          "exe_sha256": "C0DB888DA5E132CD6AB50C2C531C7CAE419488BEA0054CF8AC348616332683EF",
+          "report": "docs/tworzenie-konta-20261002.md",
+          "operations": {
+            "open": "implemented",
+            "read": "implemented",
+            "navigate": "implemented",
+            "actions": "partial",
+            "return": "implemented"
+          },
+          "scope": "Historyczny formularz. Operacja serwerowa nie była próbą użytkownika."
+        }
+      ]
+    },
+    {
+      "id": "legal-documents",
+      "title": "Dokumenty prawne",
+      "anchor": {
+        "source": "game/main_menu/gui/pdx_account/legal_docs_viewer_instanced.gui",
+        "name": "legal_docs_viewer"
+      },
+      "routes": [
+        "Okno konta → dokument prawny."
+      ],
+      "evidence": [
+        {
+          "exe_sha256": "C0DB888DA5E132CD6AB50C2C531C7CAE419488BEA0054CF8AC348616332683EF",
+          "report": "docs/tworzenie-konta-20261002.md",
+          "operations": {
+            "open": "implemented",
+            "read": "implemented",
+            "navigate": "implemented",
+            "actions": "partial",
+            "return": "implemented"
+          },
+          "scope": "Historyczny modal dokumentu i rzeczywiste OK."
+        }
+      ]
+    },
+    {
+      "id": "login",
+      "title": "Logowanie",
+      "anchor": {
+        "source": "game/main_menu/gui/pdx_account/login_window_instanced.gui",
+        "declared_type": "caesar_login_window"
+      },
+      "routes": [
+        "Menu główne → pozycja konta w odpowiednim stanie."
+      ],
+      "evidence": [
+        {
+          "exe_sha256": "C0DB888DA5E132CD6AB50C2C531C7CAE419488BEA0054CF8AC348616332683EF",
+          "report": "docs/logowanie-20261002.md",
+          "operations": {
+            "open": "implemented",
+            "read": "implemented",
+            "navigate": "implemented",
+            "actions": "partial",
+            "return": "implemented"
+          },
+          "scope": "Historyczny kontrakt logowania i odrębnego modalu. Próby wymagają własnego zakresu prywatności."
+        }
+      ]
+    }
+  ]
+}

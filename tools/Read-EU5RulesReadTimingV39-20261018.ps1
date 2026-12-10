@@ -1,0 +1,105 @@
+# Exact Start39/ECFF. Bounded PDB-free pure Rules metadata/timing helper.
+# No native call, picker, input, target write, own layout, launch or install.
+[CmdletBinding(PositionalBinding=$false)]
+param()
+$ErrorActionPreference='Stop'
+$projectDirectory=Split-Path -Parent $PSScriptRoot
+$expectedPid=41724
+$expectedCreation=[int64]134368291466873127
+$expectedCoreBase=[int64]140713219522560
+$expectedCoreSize=8458240
+$expectedExe='C:\Program Files (x86)\Steam\steamapps\common\Europa Universalis V\binaries\eu5.exe'
+$expectedExeHash='C0DB888DA5E132CD6AB50C2C531C7CAE419488BEA0054CF8AC348616332683EF'
+$expectedFiles=@{
+    Proxy='3BCDE059A9691052A4655C94DA48BED8A8A91754317FB5DE0C551A6B26944554'
+    Core='ECFF4659A123E818AC15B2B9A395FAF7B0EA67C2BC611192F4EA9D8FD2DD678F'
+    Controller='598B7EC3DC469814F571275929F676CE73834C469FBDB359A06FD4DB4E0FC866'
+    License='36B6D3FA47916943FD5FEC313C584784946047EC1337A78B440E5992CB595F89'
+}
+$gameDirectory=Split-Path -Parent $expectedExe
+$installedFiles=@{
+    Proxy=Join-Path $gameDirectory 'VERSION.dll'
+    Core=Join-Path $gameDirectory 'EU5AccessCore.dll'
+    Controller=Join-Path $gameDirectory 'nvdaControllerClient.dll'
+    License=Join-Path $gameDirectory 'EU5Access-NVDA-license.txt'
+}
+$manifestPath=Join-Path $projectDirectory 'build\inprocess-install.json'
+$archiveCore=Join-Path $projectDirectory 'build\EU5AccessCore.list-closed-ack-ECFF4659A123.dll'
+$probe=Join-Path $projectDirectory 'build\EU5AccessRulesReadTimingProbeV39-20261018.exe'
+$metadataPath=$probe+'.build.json'
+$builder=Join-Path $PSScriptRoot 'Build-EU5RulesReadTimingProbeV39-20261018.ps1'
+$stamp=[DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss-fffffff')
+$report=Join-Path $projectDirectory ('build\reports\rules-read-timing-41724-134368291466873127-ECFF-20261018-v39-'+$stamp+'.txt')
+$rawOutput=$report+'.stdout'
+$rawError=$report+'.stderr'
+function FileHash([string]$path) {
+    if(-not(Test-Path -LiteralPath $path -PathType Leaf)){throw 'RR39_REQUIRED_FILE_MISSING'}
+    (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash
+}
+function ConfirmSessionAndInstallation {
+    $games=@(Get-Process eu5 -ErrorAction SilentlyContinue)
+    if($games.Count -ne 1 -or $games[0].Id -ne $expectedPid -or
+       $games[0].StartTime.ToFileTimeUtc() -ne $expectedCreation){throw 'RR39_SESSION_MISMATCH'}
+    $game=$games[0]
+    if($game.MainModule.FileName -ne $expectedExe -or (FileHash $expectedExe) -ne $expectedExeHash){throw 'RR39_EXE_MISMATCH'}
+    $manifest=Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+    $keys=@($manifest.Files.PSObject.Properties.Name)
+    if($manifest.Mode -ne 'Active' -or $manifest.ExeHash -ne $expectedExeHash -or
+       $keys.Count -ne 4 -or @($keys | Where-Object {-not $expectedFiles.ContainsKey($_)}).Count){throw 'RR39_MANIFEST_MISMATCH'}
+    foreach($key in $keys) {
+        if($manifest.Files.$key -ne $expectedFiles[$key] -or (FileHash $installedFiles[$key]) -ne $expectedFiles[$key]){
+            throw ('RR39_INSTALLED_FILE_MISMATCH: '+$key)
+        }
+    }
+    $loadedCore=@($game.Modules | Where-Object {$_.ModuleName -ieq 'EU5AccessCore.dll'})
+    if($loadedCore.Count -ne 1 -or $loadedCore[0].FileName -ne $installedFiles.Core -or
+       $loadedCore[0].BaseAddress.ToInt64() -ne $expectedCoreBase -or
+       $loadedCore[0].ModuleMemorySize -ne $expectedCoreSize){throw 'RR39_LOADED_CORE_MISMATCH'}
+    if((FileHash $archiveCore) -ne $expectedFiles.Core){throw 'RR39_ARCHIVE_CORE_MISMATCH'}
+}
+function ConfirmBuild {
+    if($build.Kind -ne 'RulesReadTimingV39' -or $build.ExpectedExeHash -ne $expectedExeHash -or
+       $build.ExpectedCoreHash -ne $expectedFiles.Core -or $build.ProbeSource -ne 'native\rules_read_timing_probe_v39_20261018.c' -or
+       $build.PdbRequired -ne $false -or $build.Run -ne $false -or $build.NativeCalls -ne 0 -or
+       $build.BinarySha256 -ne (FileHash $probe) -or $build.BuilderSha256 -ne (FileHash $builder)){
+        throw 'RR39_BUILD_METADATA_MISMATCH'
+    }
+    $root=[IO.Path]::GetFullPath($projectDirectory)+[IO.Path]::DirectorySeparatorChar
+    $mainSeen=$false;$scaffoldSeen=$false
+    foreach($source in $build.Sources) {
+        $full=[IO.Path]::GetFullPath((Join-Path $projectDirectory $source.Path))
+        if(-not $full.StartsWith($root,[StringComparison]::OrdinalIgnoreCase) -or (FileHash $full) -ne $source.Sha256){throw 'RR39_SOURCE_CHANGED'}
+        if($source.Path -eq $build.ProbeSource){$mainSeen=$true;if($source.Sha256 -ne $build.ProbeSourceHash){throw 'RR39_MAIN_SOURCE_HASH_MISMATCH'}}
+        if($source.Path -eq 'native\tooltip_map_source_probe.c'){$scaffoldSeen=$true}
+    }
+    if(-not $mainSeen -or -not $scaffoldSeen){throw 'RR39_SOURCE_PROVENANCE_MISSING'}
+}
+ConfirmSessionAndInstallation
+$build=Get-Content -LiteralPath $metadataPath -Raw | ConvertFrom-Json
+ConfirmBuild
+$manifestHash=FileHash $manifestPath
+$probeHash=FileHash $probe
+$metadataHash=FileHash $metadataPath
+$readerHash=FileHash $PSCommandPath
+if((Test-Path -LiteralPath $report) -or (Test-Path -LiteralPath $rawOutput) -or (Test-Path -LiteralPath $rawError)){throw 'RR39_REPORT_ALREADY_EXISTS'}
+$stream=[IO.File]::Open($report,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::Read)
+$stream.Dispose()
+('RR39_WRAPPER_PRE pid={0} creation={1} exe_hash={2} core_hash={3} manifest4=1 installed4=1 loaded_core_pinned=1 archive_core=1 manifest_hash={4} probe_hash={5} metadata_hash={6} reader_hash={7} source_hash={8} pdb=0 own_layout=0 native_calls=0 input=0' -f $expectedPid,$expectedCreation,$expectedExeHash,$expectedFiles.Core,$manifestHash,$probeHash,$metadataHash,$readerHash,$build.ProbeSourceHash) | Out-File -LiteralPath $report -Encoding utf8 -Append
+# Preserve the complete own-source provenance in this unique report as well
+# as the build sidecar; later rebuilds cannot rewrite this historical record.
+'RR39_BUILD_PROVENANCE '+($build | ConvertTo-Json -Compress -Depth 6) | Out-File -LiteralPath $report -Encoding utf8 -Append
+$probeCode=$null
+try {
+    $child=Start-Process -FilePath $probe -ArgumentList @($expectedPid,$expectedCreation,'--rules-timing-v39') -WindowStyle Hidden -PassThru -Wait -RedirectStandardOutput $rawOutput -RedirectStandardError $rawError
+    $probeCode=$child.ExitCode
+    Get-Content -LiteralPath $rawOutput | Tee-Object -FilePath $report -Append
+    if((Get-Item -LiteralPath $rawError).Length){throw 'RR39_STDERR_PRESENT'}
+} finally {
+    ConfirmSessionAndInstallation
+    ConfirmBuild
+    if((FileHash $manifestPath) -ne $manifestHash -or (FileHash $probe) -ne $probeHash -or
+       (FileHash $metadataPath) -ne $metadataHash -or (FileHash $PSCommandPath) -ne $readerHash){throw 'RR39_OWN_FILES_CHANGED'}
+    'RR39_WRAPPER_POST session=1 exact_exe=1 manifest4=1 installed4=1 loaded_core_pinned=1 archive_core=1 manifest_unchanged=1 helper_unchanged=1 source_unchanged=1 pdb=0 own_layout=0 native_calls=0 input=0' | Out-File -LiteralPath $report -Encoding utf8 -Append
+}
+if($probeCode -ne 0){throw ('RR39_PROBE_REFUSED: '+$probeCode+'; '+$report)}
+'RR39_REPORT '+$report
